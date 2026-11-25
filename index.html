@@ -5446,10 +5446,15 @@
             return '';
         }
 
+        /** Exact cost-center match only (e.g. "Estabilidades U4" ≠ "U4"). */
+        function matchesCostCenterExact(storedCenter, centerLabel) {
+            return String(storedCenter || '').trim() === String(centerLabel || '').trim();
+        }
+
         function getBudgetCenterAllocatedValue(item, centerLabel) {
             const allocations = item?.purchaseCost?.allocations;
             if (!Array.isArray(allocations) || !allocations.length) return null;
-            const alloc = allocations.find(row => String(row?.center || '').trim() === String(centerLabel || '').trim());
+            const alloc = allocations.find(row => matchesCostCenterExact(row?.center, centerLabel));
             if (!alloc) return null;
             const totalCost = Number(item.purchaseCost?.totalCost) || 0;
             const percent = Number(alloc.percent) || 0;
@@ -5461,13 +5466,18 @@
             const rows = [];
 
             shoppingList.forEach(item => {
+                // Cancelled / no purchase must not appear as spent for this center.
+                if (item.status === 'Pedido Cancelado') return;
+                if (!item?.purchaseCost || !(Number(item.purchaseCost?.totalCost) > 0)) return;
+
                 const itemCategory = item.purchaseCategory || item.category || '';
                 if (itemCategory !== categoryLabel) return;
                 if (getPurchaseMonthName(item) !== monthName) return;
                 if (getPurchaseBudgetYear(item) !== Number(activeBudgetYear)) return;
 
+                // Only the exact center label (never substring / "includes U4").
                 const allocatedValue = getBudgetCenterAllocatedValue(item, centerLabel);
-                if (allocatedValue == null) return;
+                if (allocatedValue == null || !(allocatedValue > 0)) return;
 
                 rows.push({
                     date: item.purchaseDate || '',
