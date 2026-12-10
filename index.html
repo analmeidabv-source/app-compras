@@ -2378,7 +2378,7 @@
             return canApproveProducts();
         }
 
-        /** Manager / Administrador — edição manual de budgets.total (não spent). */
+        /** Manager / Administrador — edição manual de budgets.total e budgets.spent. */
         function canEditBudget() {
             const role = currentUser?.role || currentProfile;
             return role === 'manager' || role === 'administrador';
@@ -5135,7 +5135,7 @@
                             onchange="updateCategoryBudgetTotal(${monthIndex}, ${JSON.stringify(activeBudgetCategory)}, this.value)"
                             class="${categoryTotalClass}"
                         >
-                        <p class="mt-1.5 text-[11px] text-slate-500">Ajuste o total do mês para esta categoria. Os centros de custo são atualizados proporcionalmente. O gasto (spent) não é alterado. O budget anual de cada centro passa a ser a soma dos 12 meses.</p>
+                        <p class="mt-1.5 text-[11px] text-slate-500">Ajuste o total do mês para esta categoria. Os centros de custo são atualizados proporcionalmente (apenas total). O budget anual de cada centro passa a ser a soma dos 12 meses.</p>
                     </div>
                 </div>
             `;
@@ -5196,9 +5196,9 @@
                 alert('Não tem permissão para editar budgets.');
                 return;
             }
-            // Edição manual: apenas total. spent é atualizado pelas compras, nunca aqui.
-            if (field !== 'total') {
-                alert('A edição manual só permite alterar o valor orçamentado (total).');
+            // Edição manual: apenas total ou spent — um de cada vez, sem cruzar campos.
+            if (field !== 'total' && field !== 'spent') {
+                alert('Campo de budget inválido para edição manual.');
                 renderBudgetMonthContent();
                 return;
             }
@@ -5220,9 +5220,13 @@
 
             const previousTotal = Number(item.total) || 0;
             const previousSpent = Number(item.spent) || 0;
-            item.total = parsed;
-            // Garantir que spent não é tocado por esta edição.
-            item.spent = previousSpent;
+            if (field === 'total') {
+                item.total = parsed;
+                item.spent = previousSpent;
+            } else {
+                item.spent = parsed;
+                item.total = previousTotal;
+            }
             refreshBudgetItemCardDisplay(monthIndex, item);
 
             updateBudgetMonthSummary(monthIndex);
@@ -5240,7 +5244,7 @@
             await loadBudgetData();
             renderBudgetMonthContent();
             renderAlerts();
-            alert('Budget atualizado com sucesso.');
+            alert(field === 'total' ? 'Budget (total) atualizado com sucesso.' : 'Gasto mensal (spent) atualizado com sucesso.');
         }
 
         function renderBudgetCategoryTabs() {
@@ -5383,10 +5387,10 @@
                                         inputmode="decimal"
                                         data-budget-field="spent"
                                         value="${item.spent}"
-                                        readonly
-                                        class="mt-1 w-full rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-2 text-xs text-slate-500 outline-none"
-                                        aria-readonly="true"
-                                        title="O gasto é atualizado pelas compras; não é editável manualmente"
+                                        ${canEditBudget() ? '' : 'readonly'}
+                                        onfocus="this.select()"
+                                        onchange="updateBudgetValue(${activeBudgetMonth}, ${JSON.stringify(item.label)}, 'spent', this.value)"
+                                        class="mt-1 w-full rounded-lg border ${canEditBudget() ? 'border-slate-200 bg-white text-slate-900 focus:ring-2 focus:ring-violet-200' : 'border-slate-100 bg-slate-50 text-slate-500'} px-2.5 py-2 text-xs outline-none"
                                     >
                                     <p class="mt-1.5 text-[9px] uppercase font-semibold text-slate-400">Disponível no mês</p>
                                     <p class="mt-0.5 text-xs font-semibold ${getBudgetAvailableColor(monthAvailable)}" data-month-available>€ ${formatCurrency(monthAvailable)}</p>
