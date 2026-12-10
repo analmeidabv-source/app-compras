@@ -2378,6 +2378,12 @@
             return canApproveProducts();
         }
 
+        /** Manager / Administrador — edição manual de budgets.total (não spent). */
+        function canEditBudget() {
+            const role = currentUser?.role || currentProfile;
+            return role === 'manager' || role === 'administrador';
+        }
+
         function canEditInventoryItems() {
             return canAddProductsDirectly();
         }
@@ -3715,7 +3721,8 @@
         }
 
         async function saveBudgetData() {
-            if (!canViewBudget()) return false;
+            // Gravação de budgets (totais e spent de compras) apenas Manager/Administrador.
+            if (!canEditBudget()) return false;
             syncActiveBudgetData();
             const rows = [];
             Object.keys(budgetDataByYear).forEach(yearKey => {
@@ -4943,7 +4950,7 @@
             const monthData = budgetData[activeBudgetMonth] || budgetData[0];
             const categoryData = getCurrentBudgetCategoryData(monthData);
             const items = categoryData?.items || [];
-            const canEdit = canViewBudget();
+            const canEdit = canEditBudget();
 
             if (subtitle) {
                 subtitle.textContent = `${activeBudgetCategory} · ${activeBudgetYear}`;
@@ -4988,13 +4995,28 @@
         }
 
         async function updateCostCenterAnnualBudget(categoryLabel, centerLabel, rawValue) {
-            if (!canViewBudget()) return;
+            if (!canEditBudget()) {
+                alert('Não tem permissão para editar budgets.');
+                return;
+            }
             syncActiveBudgetData();
             const parsed = parseBudgetMoneyInput(rawValue);
-            if (!Number.isFinite(parsed) || parsed < 0) return;
+            if (!Number.isFinite(parsed) || parsed < 0) {
+                alert('Introduza um valor numérico válido (≥ 0).');
+                renderBudgetAnnualCentersMenu();
+                return;
+            }
 
+            const previousAnnual = getCenterAnnualBudget(categoryLabel, centerLabel);
             setCenterAnnualBudgetTotals(categoryLabel, centerLabel, parsed);
-            await saveBudgetData();
+            const saved = await saveBudgetData();
+            if (!saved) {
+                setCenterAnnualBudgetTotals(categoryLabel, centerLabel, previousAnnual);
+                alert('Erro ao guardar o budget. A alteração não foi gravada.');
+                renderBudgetAnnualCentersMenu();
+                renderBudgetMonthContent();
+                return;
+            }
             updateBudgetAnnualSummary();
             renderBudgetMonthContent();
             const menu = document.getElementById('budgetAnnualCentersMenu');
@@ -5002,6 +5024,7 @@
                 renderBudgetAnnualCentersMenu();
             }
             renderAlerts();
+            alert('Budget anual atualizado com sucesso.');
         }
 
         function refreshBudgetMonthSummaryDisplays(monthIndex) {
@@ -5073,6 +5096,11 @@
             const progressWidth = getBudgetProgressWidth(totalSpent, totalBudget);
 
             const categoryStyle = budgetCategories.find(c => c.label === activeBudgetCategory) || budgetCategories[0];
+            const canEdit = canEditBudget();
+            const categoryTotalReadOnly = canEdit ? '' : 'readonly';
+            const categoryTotalClass = canEdit
+                ? 'mt-1 w-full rounded-lg border border-white bg-white/90 px-2.5 py-2 text-sm font-semibold text-slate-900 outline-none focus:ring-2 focus:ring-violet-200'
+                : 'mt-1 w-full rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-2 text-sm font-semibold text-slate-500 outline-none';
 
             summaryEl.innerHTML = `
                 <div class="rounded-xl border ${categoryStyle.cardBorder} ${categoryStyle.cardBg} p-3.5 mb-3">
@@ -5099,21 +5127,26 @@
                         <label class="text-[9px] uppercase font-semibold text-slate-400">Budget total do mês (€)</label>
                         <input
                             type="text"
-                            inputmode="numeric"
+                            inputmode="decimal"
                             data-budget-category-total
                             value="${totalBudget}"
+                            ${categoryTotalReadOnly}
                             onfocus="this.select()"
-                            oninput="updateCategoryBudgetTotal(${monthIndex}, '${activeBudgetCategory}', this.value)"
-                            class="mt-1 w-full rounded-lg border border-white bg-white/90 px-2.5 py-2 text-sm font-semibold text-slate-900 outline-none focus:ring-2 focus:ring-violet-200"
+                            onchange="updateCategoryBudgetTotal(${monthIndex}, ${JSON.stringify(activeBudgetCategory)}, this.value)"
+                            class="${categoryTotalClass}"
                         >
-                        <p class="mt-1.5 text-[11px] text-slate-500">Ajuste o total do mês para esta categoria. Os centros de custo são atualizados proporcionalmente. O budget anual de cada centro passa a ser a soma dos 12 meses.</p>
+                        <p class="mt-1.5 text-[11px] text-slate-500">Ajuste o total do mês para esta categoria. Os centros de custo são atualizados proporcionalmente. O gasto (spent) não é alterado. O budget anual de cada centro passa a ser a soma dos 12 meses.</p>
                     </div>
                 </div>
             `;
         }
 
         async function updateCategoryBudgetTotal(monthIndex, categoryLabel, rawValue) {
-            if (!canViewBudget()) return;
+            if (!canEditBudget()) {
+                alert('Não tem permissão para editar budgets.');
+                updateBudgetMonthSummary(monthIndex);
+                return;
+            }
             syncActiveBudgetData();
             const monthData = budgetData[monthIndex];
             if (!monthData) return;
@@ -5121,11 +5154,16 @@
             const categoryData = monthData.categories.find(item => item.label === categoryLabel);
             if (!categoryData || !categoryData.items.length) return;
 
-            const parsed = parseFloat(String(rawValue).replace(/[^0-9.-]/g, ''));
-            if (!Number.isFinite(parsed) || parsed < 0) return;
+            const parsed = parseBudgetMoneyInput(rawValue);
+            if (!Number.isFinite(parsed) || parsed < 0) {
+                alert('Introduza um valor numérico válido (≥ 0).');
+                updateBudgetMonthSummary(monthIndex);
+                return;
+            }
 
             const items = categoryData.items;
-            const currentTotal = items.reduce((sum, item) => sum + item.total, 0);
+            const previousTotals = items.map(item => Number(item.total) || 0);
+            const currentTotal = previousTotals.reduce((sum, value) => sum + value, 0);
 
             if (currentTotal <= 0) {
                 const each = parsed / items.length;
@@ -5138,15 +5176,33 @@
                 if (diff !== 0) items[0].total = Math.round((items[0].total + diff) * 100) / 100;
             }
 
-            await saveBudgetData();
+            const saved = await saveBudgetData();
+            if (!saved) {
+                items.forEach((item, idx) => { item.total = previousTotals[idx]; });
+                alert('Erro ao guardar o budget. A alteração não foi gravada.');
+                updateBudgetMonthSummary(monthIndex);
+                items.forEach(item => refreshBudgetItemCardDisplay(monthIndex, item));
+                return;
+            }
             items.forEach(item => refreshBudgetItemCardDisplay(monthIndex, item));
             refreshBudgetMonthSummaryDisplays(monthIndex);
             updateBudgetAnnualSummary();
             renderAlerts();
+            alert('Budget do mês atualizado com sucesso.');
         }
 
         async function updateBudgetValue(monthIndex, itemLabel, field, rawValue) {
-            if (!canViewBudget()) return;
+            if (!canEditBudget()) {
+                alert('Não tem permissão para editar budgets.');
+                return;
+            }
+            // Edição manual: apenas total. spent é atualizado pelas compras, nunca aqui.
+            if (field !== 'total') {
+                alert('A edição manual só permite alterar o valor orçamentado (total).');
+                renderBudgetMonthContent();
+                return;
+            }
+
             syncActiveBudgetData();
             const monthData = budgetData[monthIndex];
             if (!monthData) return;
@@ -5155,16 +5211,36 @@
             const item = categoryData?.items.find(entry => entry.label === itemLabel);
             if (!item) return;
 
-            const parsed = parseFloat(String(rawValue).replace(/[^0-9.-]/g, ''));
-            item[field] = Number.isFinite(parsed) ? parsed : 0;
+            const parsed = parseBudgetMoneyInput(rawValue);
+            if (!Number.isFinite(parsed) || parsed < 0) {
+                alert('Introduza um valor numérico válido (≥ 0).');
+                refreshBudgetItemCardDisplay(monthIndex, item);
+                return;
+            }
+
+            const previousTotal = Number(item.total) || 0;
+            const previousSpent = Number(item.spent) || 0;
+            item.total = parsed;
+            // Garantir que spent não é tocado por esta edição.
+            item.spent = previousSpent;
             refreshBudgetItemCardDisplay(monthIndex, item);
 
             updateBudgetMonthSummary(monthIndex);
             updateBudgetAnnualSummary();
             const saved = await saveBudgetData();
-            if (!saved) return;
+            if (!saved) {
+                item.total = previousTotal;
+                item.spent = previousSpent;
+                refreshBudgetItemCardDisplay(monthIndex, item);
+                updateBudgetMonthSummary(monthIndex);
+                updateBudgetAnnualSummary();
+                alert('Erro ao guardar o budget. A alteração não foi gravada.');
+                return;
+            }
             await loadBudgetData();
+            renderBudgetMonthContent();
             renderAlerts();
+            alert('Budget atualizado com sucesso.');
         }
 
         function renderBudgetCategoryTabs() {
@@ -5304,12 +5380,13 @@
                                     <label class="text-[9px] uppercase font-semibold text-slate-400">Gasto do mês (€)</label>
                                     <input
                                         type="text"
-                                        inputmode="numeric"
+                                        inputmode="decimal"
                                         data-budget-field="spent"
                                         value="${item.spent}"
-                                        onfocus="this.select()"
-                                        oninput="updateBudgetValue(${activeBudgetMonth}, ${JSON.stringify(item.label)}, 'spent', this.value)"
-                                        class="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs outline-none focus:ring-2 focus:ring-violet-200"
+                                        readonly
+                                        class="mt-1 w-full rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-2 text-xs text-slate-500 outline-none"
+                                        aria-readonly="true"
+                                        title="O gasto é atualizado pelas compras; não é editável manualmente"
                                     >
                                     <p class="mt-1.5 text-[9px] uppercase font-semibold text-slate-400">Disponível no mês</p>
                                     <p class="mt-0.5 text-xs font-semibold ${getBudgetAvailableColor(monthAvailable)}" data-month-available>€ ${formatCurrency(monthAvailable)}</p>
@@ -5318,12 +5395,13 @@
                                     <label class="text-[9px] uppercase font-semibold text-slate-400">Budget mensal (€)</label>
                                     <input
                                         type="text"
-                                        inputmode="numeric"
+                                        inputmode="decimal"
                                         data-budget-field="total"
                                         value="${item.total}"
+                                        ${canEditBudget() ? '' : 'readonly'}
                                         onfocus="this.select()"
-                                        oninput="updateBudgetValue(${activeBudgetMonth}, ${JSON.stringify(item.label)}, 'total', this.value)"
-                                        class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-900 outline-none focus:ring-2 focus:ring-violet-200"
+                                        onchange="updateBudgetValue(${activeBudgetMonth}, ${JSON.stringify(item.label)}, 'total', this.value)"
+                                        class="mt-1 w-full rounded-lg border ${canEditBudget() ? 'border-slate-200 bg-white text-slate-900 focus:ring-2 focus:ring-violet-200' : 'border-slate-100 bg-slate-50 text-slate-500'} px-2.5 py-2 text-xs font-medium outline-none"
                                     >
                                 </div>
                             </div>
@@ -5351,7 +5429,7 @@
                     </div>
                 `;
 
-            const canEditBudgets = canViewBudget();
+            const canEditBudgets = canEditBudget();
             const manageRowsHtml = categoryItems.length > 0
                 ? categoryItems.map(item => {
                     const annualTotal = getCenterAnnualBudget(activeBudgetCategory, item.label);
@@ -5373,7 +5451,7 @@
                                 onchange="updateCostCenterAnnualBudget(${JSON.stringify(activeBudgetCategory)}, ${JSON.stringify(item.label)}, this.value)"
                                 class="${inputClass}"
                             >
-                            <p class="mt-1 text-[10px] text-slate-500">Divide igualmente pelos 12 meses deste centro.</p>
+                            <p class="mt-1 text-[10px] text-slate-500">Divide igualmente pelos 12 meses deste centro. O gasto (spent) não é alterado.</p>
                         </div>
                     `;
                 }).join('')
@@ -5388,7 +5466,7 @@
                         <i class="fa-solid fa-chevron-down text-[10px] text-slate-400 transition-transform details-chevron"></i>
                     </summary>
                     <div class="border-t border-slate-100 px-3.5 pb-3.5 pt-3 space-y-2">
-                        <p class="text-[10px] text-slate-500">Ajuste o budget anual por centro de custo. A distribuição pelos 12 meses é automática.</p>
+                        <p class="text-[10px] text-slate-500">${canEditBudgets ? 'Ajuste o budget anual (total) por centro de custo. A distribuição pelos 12 meses é automática. O gasto não é alterado.' : 'Apenas Manager e Administrador podem editar budgets.'}</p>
                         ${manageRowsHtml}
                     </div>
                 </details>
@@ -6176,6 +6254,42 @@
             return (unit * qty) + extra;
         }
 
+        /** Split totalCost across allocation rows so euro amounts sum exactly (cents, largest remainder). */
+        function allocateMonetaryShares(totalCost, rows) {
+            const list = Array.isArray(rows) ? rows : [];
+            const totalCents = Math.round((Number(totalCost) || 0) * 100);
+            if (!list.length) return [];
+            const scored = list.map((row, index) => {
+                const percent = Number(row.percent) || 0;
+                const raw = (totalCents * percent) / 100;
+                return {
+                    index,
+                    center: row.center,
+                    percent,
+                    raw,
+                    cents: Math.floor(raw),
+                    frac: raw - Math.floor(raw)
+                };
+            });
+            let used = scored.reduce((sum, row) => sum + row.cents, 0);
+            let remain = totalCents - used;
+            scored
+                .slice()
+                .sort((a, b) => (b.frac - a.frac) || (a.index - b.index))
+                .forEach(row => {
+                    if (remain <= 0) return;
+                    row.cents += 1;
+                    remain -= 1;
+                });
+            return scored
+                .sort((a, b) => a.index - b.index)
+                .map(row => ({
+                    center: row.center,
+                    percent: row.percent,
+                    amount: row.cents / 100
+                }));
+        }
+
         function ensurePurchaseDetailTabsVisible() {
             ['purchaseTabBtnDados', 'purchaseTabBtnCotacoes', 'purchaseTabBtnHistorico'].forEach(id => {
                 const btn = document.getElementById(id);
@@ -6225,11 +6339,11 @@
             } else {
                 const storedUnit = item?.purchaseCost?.unitPrice;
                 const storedAdditional = item?.purchaseCost?.additionalCost;
-                const storedTotal = item?.purchaseCost?.totalCost;
                 document.getElementById('purchaseUnitPrice').value = storedUnit ?? '';
                 document.getElementById('purchaseAdditionalCost').value = storedAdditional ?? '';
-                document.getElementById('purchaseTotalCost').value = storedTotal ?? '';
                 if (qtyEl) qtyEl.value = getPurchaseQuantityForForm(item);
+                // Always derive total from (unit × qty) + additional — never trust a stale stored totalCost.
+                updatePurchaseTotalCost();
             }
             document.getElementById('purchaseCartNumber').value = item.cartNumber || '';
             document.getElementById('purchaseAllocationRows').innerHTML = '';
@@ -7078,6 +7192,21 @@
                 ? currentItem.purchaseCost.allocations
                 : [];
             const oldTotalCost = Number(currentItem?.purchaseCost?.totalCost) || 0;
+            const monetaryShares = allocateMonetaryShares(totalCost, rows);
+            const shareByCenter = {};
+            monetaryShares.forEach(share => {
+                const key = String(share.center || '').trim();
+                if (!key) return;
+                shareByCenter[key] = (shareByCenter[key] || 0) + (Number(share.amount) || 0);
+            });
+
+            // Keep per-row euro amounts in sync with totalCost (exact cents).
+            document.querySelectorAll('#purchaseAllocationRows [data-allocation-row]').forEach((rowEl, idx) => {
+                const amountEl = rowEl.querySelector('[data-alloc-amount]');
+                if (!amountEl) return;
+                const amount = Number(monetaryShares[idx]?.amount) || 0;
+                amountEl.value = amount.toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            });
 
             if (!rows.length) {
                 body.innerHTML = `<p class="text-xs text-slate-500">Selecione um centro de custo para ver o impacto no budget.</p>`;
@@ -7086,16 +7215,16 @@
 
             const oldShareByCenter = {};
             if (purchaseModalMode === 'edit-cost') {
-                oldAllocations.forEach(({ center, percent }) => {
-                    const key = String(center || '').trim();
+                allocateMonetaryShares(oldTotalCost, oldAllocations).forEach(share => {
+                    const key = String(share.center || '').trim();
                     if (!key) return;
-                    oldShareByCenter[key] = (oldShareByCenter[key] || 0) + (oldTotalCost * (Number(percent) || 0)) / 100;
+                    oldShareByCenter[key] = (oldShareByCenter[key] || 0) + (Number(share.amount) || 0);
                 });
             }
 
             const lines = rows.map(({ center, percent }) => {
                 const budgetItem = categoryData?.items?.find(item => item.label === center);
-                const purchaseShare = (totalCost * percent) / 100;
+                const purchaseShare = shareByCenter[String(center || '').trim()] || 0;
                 if (!budgetItem) {
                     return { center, percent, purchaseShare, available: null, after: null, found: false };
                 }
@@ -7163,10 +7292,10 @@
             const categoryData = yearData[monthIndex]?.categories?.find(item => item.label === categoryLabel);
             if (!categoryData) return;
 
-            (allocations || []).forEach(({ center, percent }) => {
+            allocateMonetaryShares(totalCost, allocations || []).forEach(({ center, amount }) => {
                 const budgetItem = categoryData.items.find(item => item.label === center);
                 if (!budgetItem) return;
-                const delta = (Number(totalCost) || 0) * (Number(percent) || 0) / 100;
+                const delta = Number(amount) || 0;
                 budgetItem.spent = (Number(budgetItem.spent) || 0) + (sign * delta);
                 if (budgetItem.spent < 0) budgetItem.spent = 0;
             });
@@ -7185,7 +7314,7 @@
             `).join('');
 
             container.insertAdjacentHTML('beforeend', `
-                <div class="grid gap-3 md:grid-cols-[1fr_140px_auto] items-end" data-allocation-row="${rowId}">
+                <div class="grid gap-3 md:grid-cols-[1fr_110px_130px_auto] items-end" data-allocation-row="${rowId}">
                     <div>
                         <label class="block text-[10px] font-bold uppercase text-slate-400 mb-2">Centro de Custo</label>
                         <select onchange="updatePurchaseBudgetPreview()" class="w-full rounded-2xl border border-slate-300 px-3 py-3 bg-white">
@@ -7195,6 +7324,10 @@
                     <div>
                         <label class="block text-[10px] font-bold uppercase text-slate-400 mb-2">Percentagem (%)</label>
                         <input type="number" min="0" max="100" step="1" value="100" oninput="updatePurchaseBudgetPreview()" class="w-full rounded-2xl border border-slate-300 px-3 py-3 bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-400 mb-2">Valor (€)</label>
+                        <input type="text" data-alloc-amount readonly value="0,00" class="w-full rounded-2xl border border-slate-200 px-3 py-3 bg-slate-50 text-slate-800 tabular-nums font-semibold">
                     </div>
                     <button type="button" onclick="removePurchaseAllocationRow('${rowId}')" class="rounded-2xl border border-rose-200 bg-rose-50 px-3 py-3 text-rose-600 font-semibold">Remover</button>
                 </div>
@@ -7260,15 +7393,9 @@
                 const oldCost = existingItem.purchaseCost || {};
                 const oldAllocations = Array.isArray(oldCost.allocations) ? oldCost.allocations : [];
                 const oldTotalCost = Number(oldCost.totalCost) || 0;
-                const baselineQty = parsePurchaseQuantityValue(oldCost.quantity ?? oldCost.qty)
-                    ?? getPurchaseQuantityFromOrder(existingItem);
-                const sameUnit = Math.abs((Number(oldCost.unitPrice) || 0) - unitPrice) < 0.001;
-                const sameAdditional = Math.abs((Number(oldCost.additionalCost) || 0) - additionalCost) < 0.001;
-                const sameQty = Math.abs(baselineQty - quantity) < 0.001;
-                // Keep historical total unless unit price, qty or additional cost were intentionally changed.
-                const totalCost = (oldTotalCost > 0 && sameUnit && sameAdditional && sameQty)
-                    ? oldTotalCost
-                    : computedTotalCost;
+                // Always recalculate: totalCost = (unitPrice × quantity) + additionalCost.
+                // Never preserve a historically incorrect totalCost when editing.
+                const totalCost = computedTotalCost;
                 const monthName = getPurchaseMonthName(existingItem) || oldCost.month || monthNames[new Date().getMonth()];
                 const monthIndex = monthNames.indexOf(monthName);
                 const budgetYear = getPurchaseBudgetYear(existingItem);
