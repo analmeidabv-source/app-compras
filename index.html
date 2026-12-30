@@ -347,11 +347,6 @@
                             <option value="urgentes">Urgentes</option>
                             <option value="normais">Normais</option>
                         </select>
-                        <select id="purchaseQuoteFilterOverview" onchange="applyPurchaseFilters(true)" class="w-full sm:w-40 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-300">
-                            <option value="todos">Cotação: todas</option>
-                            <option value="com_cotacao">Com cotação</option>
-                            <option value="sem_cotacao">Sem cotação</option>
-                        </select>
                         <div data-purchase-cost-center-wrap class="hidden w-full sm:w-44">
                             <select id="purchaseCostCenterFilterOverview" data-purchase-cost-center-filter onchange="applyPurchaseFilters(true, true)" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-300" aria-label="Centro de Custo" disabled>
                                 <option value="todos">Centro de Custo</option>
@@ -436,11 +431,6 @@
                             <option value="urgentes">Urgentes</option>
                             <option value="normais">Normais</option>
                         </select>
-                        <select id="purchaseQuoteFilterSubmitted" onchange="applyPurchaseFilters(true)" class="w-full sm:w-40 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-300">
-                            <option value="todos">Cotação: todas</option>
-                            <option value="com_cotacao">Com cotação</option>
-                            <option value="sem_cotacao">Sem cotação</option>
-                        </select>
                         <div data-purchase-cost-center-wrap class="hidden w-full sm:w-44">
                             <select id="purchaseCostCenterFilterSubmitted" data-purchase-cost-center-filter onchange="applyPurchaseFilters(true, true)" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-300" aria-label="Centro de Custo" disabled>
                                 <option value="todos">Centro de Custo</option>
@@ -521,11 +511,6 @@
                             <option value="todos">Todos</option>
                             <option value="urgentes">Urgentes</option>
                             <option value="normais">Normais</option>
-                        </select>
-                        <select id="purchaseQuoteFilterToReceive" onchange="applyPurchaseFilters(true)" class="w-full sm:w-40 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-300">
-                            <option value="todos">Cotação: todas</option>
-                            <option value="com_cotacao">Com cotação</option>
-                            <option value="sem_cotacao">Sem cotação</option>
                         </select>
                         <div data-purchase-cost-center-wrap class="hidden w-full sm:w-44">
                             <select id="purchaseCostCenterFilterToReceive" data-purchase-cost-center-filter onchange="applyPurchaseFilters(true, true)" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-300" aria-label="Centro de Custo" disabled>
@@ -610,11 +595,6 @@
                             <option value="urgentes">Urgentes</option>
                             <option value="normais">Normais</option>
                         </select>
-                        <select id="purchaseQuoteFilterReceived" onchange="applyPurchaseFilters(true)" class="w-full sm:w-40 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-300">
-                            <option value="todos">Cotação: todas</option>
-                            <option value="com_cotacao">Com cotação</option>
-                            <option value="sem_cotacao">Sem cotação</option>
-                        </select>
                         <div data-purchase-cost-center-wrap class="hidden w-full sm:w-44">
                             <select id="purchaseCostCenterFilterReceived" data-purchase-cost-center-filter onchange="applyPurchaseFilters(true, true)" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-300" aria-label="Centro de Custo" disabled>
                                 <option value="todos">Centro de Custo</option>
@@ -698,11 +678,6 @@
                             <option value="todos">Todos</option>
                             <option value="urgentes">Urgentes</option>
                             <option value="normais">Normais</option>
-                        </select>
-                        <select id="purchaseQuoteFilterCancelled" onchange="applyPurchaseFilters(true)" class="w-full sm:w-40 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-300">
-                            <option value="todos">Cotação: todas</option>
-                            <option value="com_cotacao">Com cotação</option>
-                            <option value="sem_cotacao">Sem cotação</option>
                         </select>
                         <div data-purchase-cost-center-wrap class="hidden w-full sm:w-44">
                             <select id="purchaseCostCenterFilterCancelled" data-purchase-cost-center-filter onchange="applyPurchaseFilters(true, true)" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-300" aria-label="Centro de Custo" disabled>
@@ -3940,11 +3915,7 @@
         }
 
         let selectedPurchaseFilters = {
-            lab: [],
-            cart: [],
-            analyst: [],
-            brand: [],
-            reference: []
+            lab: []
         };
         let purchaseFilterDebounceTimer = null;
         let purchaseFilterOptionsQuery = '';
@@ -3953,7 +3924,7 @@
         const purchasePageSizeOptions = [25, 50, 100];
 
         function createEmptyPurchaseFilters() {
-            return { lab: [], cart: [], analyst: [], brand: [], reference: [] };
+            return { lab: [] };
         }
         let currentPurchaseTab = 'overview';
 
@@ -8384,51 +8355,31 @@
             return raw;
         }
 
-        function getPurchaseFilterOptions() {
-            const activeStatuses = purchaseStatusMap[currentPurchaseTab] || purchaseStatusMap.overview;
-            const centerFilter = getActivePurchaseCostCenterFilterValue(getActivePurchaseFilters());
-            const items = shoppingList.filter(item => {
-                if (!activeStatuses.includes(item.status)) return false;
-                if (centerFilter !== 'todos' && !getOrderCostCenterAllocation(item, centerFilter)) return false;
-                return true;
-            });
-            const unique = values => [...new Set(values.filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt'));
-
-            return {
-                reference: unique(items.map(item => item.catalog))
-            };
-        }
-
         function getActivePurchaseFilters() {
             const map = {
                 overview: {
                     keyword: document.getElementById('purchaseKeywordSearchOverview'),
                     urgency: document.getElementById('purchaseUrgencyFilterOverview'),
-                    quote: document.getElementById('purchaseQuoteFilterOverview'),
                     costCenter: document.getElementById('purchaseCostCenterFilterOverview')
                 },
                 submitted: {
                     keyword: document.getElementById('purchaseKeywordSearchSubmitted'),
                     urgency: document.getElementById('purchaseUrgencyFilterSubmitted'),
-                    quote: document.getElementById('purchaseQuoteFilterSubmitted'),
                     costCenter: document.getElementById('purchaseCostCenterFilterSubmitted')
                 },
                 'to-receive': {
                     keyword: document.getElementById('purchaseKeywordSearchToReceive'),
                     urgency: document.getElementById('purchaseUrgencyFilterToReceive'),
-                    quote: document.getElementById('purchaseQuoteFilterToReceive'),
                     costCenter: document.getElementById('purchaseCostCenterFilterToReceive')
                 },
                 received: {
                     keyword: document.getElementById('purchaseKeywordSearchReceived'),
                     urgency: document.getElementById('purchaseUrgencyFilterReceived'),
-                    quote: document.getElementById('purchaseQuoteFilterReceived'),
                     costCenter: document.getElementById('purchaseCostCenterFilterReceived')
                 },
                 cancelled: {
                     keyword: document.getElementById('purchaseKeywordSearchCancelled'),
                     urgency: document.getElementById('purchaseUrgencyFilterCancelled'),
-                    quote: document.getElementById('purchaseQuoteFilterCancelled'),
                     costCenter: document.getElementById('purchaseCostCenterFilterCancelled')
                 }
             };
@@ -8437,11 +8388,7 @@
         }
 
         function prunePurchaseFilters() {
-            const options = getPurchaseFilterOptions();
-            selectedPurchaseFilters.cart = [];
-            selectedPurchaseFilters.analyst = [];
-            selectedPurchaseFilters.brand = [];
-            selectedPurchaseFilters.reference = selectedPurchaseFilters.reference.filter(value => options.reference.includes(value));
+            selectedPurchaseFilters.lab = (selectedPurchaseFilters.lab || []).filter(value => purchaseLabOptions.includes(value));
         }
 
         function getActivePurchaseFilterPanelEl() {
@@ -8523,12 +8470,10 @@
 
         function renderPurchaseFilters() {
             prunePurchaseFilters();
-            const dynamicOptions = getPurchaseFilterOptions();
 
             const panelHtml = `
                 <div class="divide-y divide-slate-200" data-filter-groups>
                     ${renderPurchaseFilterCheckboxGroup('lab', 'Laboratório', purchaseLabOptions, 'Sem opções')}
-                    ${renderPurchaseFilterCheckboxGroup('reference', 'Referência', dynamicOptions.reference, 'Sem referências nesta categoria')}
                 </div>
             `;
 
@@ -8579,7 +8524,6 @@
             const controls = getActivePurchaseFilters();
             if (controls.keyword) controls.keyword.value = '';
             if (controls.urgency) controls.urgency.value = 'todos';
-            if (controls.quote) controls.quote.value = 'todos';
             if (controls.costCenter) controls.costCenter.value = 'todos';
 
             purchasePage = 1;
@@ -8737,10 +8681,8 @@
         function matchesPurchaseControlFilters(item, controls, { requireTabStatus = true } = {}) {
             const keywordText = controls.keyword?.value || '';
             const urgencyFilter = controls.urgency?.value || 'todos';
-            const quoteFilter = controls.quote?.value || 'todos';
             const costCenterFilter = getActivePurchaseCostCenterFilterValue(controls);
             const labFilter = selectedPurchaseFilters.lab;
-            const referenceFilter = selectedPurchaseFilters.reference;
 
             if (requireTabStatus) {
                 const activeStatuses = purchaseStatusMap[currentPurchaseTab] || purchaseStatusMap.overview;
@@ -8756,14 +8698,7 @@
                 (urgencyFilter === 'cancelados' && item.status === 'Pedido Cancelado');
             if (!matchesUrgency) return false;
 
-            const matchesQuote =
-                quoteFilter === 'todos' ||
-                (quoteFilter === 'com_cotacao' && hasOrderQuote(item)) ||
-                (quoteFilter === 'sem_cotacao' && !hasOrderQuote(item));
-            if (!matchesQuote) return false;
-
             if (!matchesPurchaseKeywordSearch(item, keywordText)) return false;
-            if (referenceFilter.length > 0 && !referenceFilter.includes(item.catalog || '')) return false;
 
             if (labFilter.length > 0) {
                 const itemLabs = getOrderLabs(item);
