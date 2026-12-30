@@ -1201,7 +1201,7 @@
                     <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Produto</label>
                     <input type="text" id="req_name" oninput="handleOrderProductSearch()" onfocus="handleOrderProductSearch()" onblur="handleOrderProductBlur()" autocomplete="off" placeholder="Pesquisar no inventário..." class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-amber-200">
                     <div id="req_name_suggestions" class="hidden absolute z-20 left-0 right-0 mt-1 max-h-44 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg"></div>
-                    <p class="text-[10px] text-slate-400 mt-1">Ligado à Base de Dados — selecione para preencher marca e referência</p>
+                    <p id="req_name_search_hint" class="text-[10px] text-slate-400 mt-1">Ligado à Base de Dados — selecione para preencher marca e referência</p>
                 </div>
                 <div>
                     <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Marca / Fabricante</label>
@@ -3697,20 +3697,15 @@
                 occupied.add(`${entry.year}${BUDGET_MONTH_YEAR_SEP}${entry.monthName}${BUDGET_MONTH_YEAR_SEP}${entry.category}${BUDGET_MONTH_YEAR_SEP}${entry.cost_center}`);
             });
 
-            // Legado sem ano: preenche slots vazios. Se já existe linha YYYY|mês com total/spent a 0,
-            // recupera valores legados > 0 (evita stubs vazios apagarem histórico ao gravar).
+            // Legado sem ano: só preenche slots onde NÃO existe linha YYYY|mês.
+            // Nunca sobrepor total/spent de uma linha prefixada — isso revertia gravações manuais
+            // (ex.: spent gravado em 2026|Outubro voltava ao valor antigo de "Outubro").
             legacy.forEach(entry => {
                 const key = `${entry.year}${BUDGET_MONTH_YEAR_SEP}${entry.monthName}${BUDGET_MONTH_YEAR_SEP}${entry.category}${BUDGET_MONTH_YEAR_SEP}${entry.cost_center}`;
+                if (occupied.has(key)) return;
                 const legacyTotal = Number(entry.total) || 0;
                 const legacySpent = Number(entry.spent) || 0;
-                if (!occupied.has(key)) {
-                    applyBudgetRowToStore(store, entry.year, entry.monthName, entry.category, entry.cost_center, legacyTotal, legacySpent);
-                    return;
-                }
-                const existing = getBudgetItemFromStore(store, entry.year, entry.monthName, entry.category, entry.cost_center);
-                if (!existing) return;
-                if (!(Number(existing.total) > 0) && legacyTotal > 0) existing.total = legacyTotal;
-                if (!(Number(existing.spent) > 0) && legacySpent > 0) existing.spent = legacySpent;
+                applyBudgetRowToStore(store, entry.year, entry.monthName, entry.category, entry.cost_center, legacyTotal, legacySpent);
             });
 
             budgetDataByYear = store;
@@ -3756,6 +3751,121 @@
             }
 
             return true;
+        }
+
+        /**
+         * Atualiza UM campo (total|spent) numa única linha de budget, com verificação na BD.
+         * Usa a chave prefixada YYYY|mês; se existir gémeo legado (só mês), sincroniza o mesmo campo.
+         */
+        async function updateSingleBudgetFieldInDatabase({
+            year,
+            monthName,
+            category,
+            costCenter,
+            field,
+            value,
+            companionTotal,
+            companionSpent
+        }) {
+            if (!canEditBudget()) {
+                return { ok: false, errorMessage: 'Sem permissão para editar budgets.' };
+            }
+            if (field !== 'total' && field !== 'spent') {
+                return { ok: false, errorMessage: `Campo inválido: ${field}` };
+            }
+            if (!Number.isFinite(Number(value)) || Number(value) < 0) {
+                return { ok: false, errorMessage: 'Valor numérico inválido.' };
+            }
+
+            const monthKey = encodeBudgetMonthKey(year, monthName);
+            const numericValue = Number(value);
+            const payload = field === 'total'
+                ? { total: numericValue }
+                : { spent: numericValue };
+
+            const applyUpdate = async (monthFilter) => {
+                const { data, error, status } = await supabaseClient
+                    .from('budgets')
+                    .update(payload)
+                    .eq('month', monthFilter)
+                    .eq('category', category)
+                    .eq('cost_center', costCenter)
+                    .select('month,category,cost_center,total,spent');
+                return { data, error, status };
+            };
+
+            let { data, error, status } = await applyUpdate(monthKey);
+
+            // Se a linha prefixada ainda não existir, criar com ambos os campos conhecidos.
+            if (!error && (!data || data.length === 0)) {
+                const upsertRow = {
+                    month: monthKey,
+                    category,
+                    cost_center: costCenter,
+                    total: field === 'total' ? numericValue : (Number(companionTotal) || 0),
+                    spent: field === 'spent' ? numericValue : (Number(companionSpent) || 0)
+                };
+                const upsertResult = await supabaseClient
+                    .from('budgets')
+                    .upsert(upsertRow, { onConflict: 'month,category,cost_center' })
+                    .select('month,category,cost_center,total,spent');
+                data = upsertResult.data;
+                error = upsertResult.error;
+                status = upsertResult.status;
+            }
+
+            if (error) {
+                return {
+                    ok: false,
+                    errorMessage: `Erro Supabase ao gravar ${field}: ${error.message || error.code || JSON.stringify(error)} (HTTP ${status || '?'})`
+                };
+            }
+            if (!data || data.length === 0) {
+                return {
+                    ok: false,
+                    errorMessage: `Nenhuma linha atualizada para ${monthKey} | ${category} | ${costCenter}. Verifique a chave do registo.`
+                };
+            }
+
+            // Sincronizar gémeo legado (mês sem ano), se existir — evita reaparecimento de valores antigos.
+            const legacyResult = await applyUpdate(monthName);
+            if (legacyResult.error) {
+                console.warn('Aviso: falha ao sincronizar linha legada de budget:', legacyResult.error);
+            }
+
+            // Reconsultar a linha prefixada e confirmar o campo gravado.
+            const { data: verified, error: verifyError } = await supabaseClient
+                .from('budgets')
+                .select('month,category,cost_center,total,spent')
+                .eq('month', monthKey)
+                .eq('category', category)
+                .eq('cost_center', costCenter)
+                .limit(1);
+
+            if (verifyError) {
+                return {
+                    ok: false,
+                    errorMessage: `Gravação enviada, mas falhou a verificação: ${verifyError.message}`
+                };
+            }
+            const row = Array.isArray(verified) && verified.length ? verified[0] : null;
+            if (!row) {
+                return { ok: false, errorMessage: 'Gravação enviada, mas a linha não foi encontrada na reconsulta.' };
+            }
+            const persisted = Number(row[field]);
+            if (!Number.isFinite(persisted) || Math.abs(persisted - numericValue) > 0.001) {
+                return {
+                    ok: false,
+                    errorMessage: `Valor não confirmado na BD (esperado ${numericValue}, obtido ${row[field]}).`
+                };
+            }
+
+            return {
+                ok: true,
+                row,
+                monthKey,
+                verifiedValue: persisted
+            };
         }
 
         /** Divide o anual em 12 meses (cêntimos). O resto de arredondamento vai para o último mês. */
@@ -5220,6 +5330,9 @@
 
             const previousTotal = Number(item.total) || 0;
             const previousSpent = Number(item.spent) || 0;
+            const previousFieldValue = field === 'total' ? previousTotal : previousSpent;
+
+            // Atualização otimista na UI; só confirma sucesso após verificação na BD.
             if (field === 'total') {
                 item.total = parsed;
                 item.spent = previousSpent;
@@ -5228,23 +5341,72 @@
                 item.total = previousTotal;
             }
             refreshBudgetItemCardDisplay(monthIndex, item);
-
             updateBudgetMonthSummary(monthIndex);
             updateBudgetAnnualSummary();
-            const saved = await saveBudgetData();
-            if (!saved) {
+
+            const result = await updateSingleBudgetFieldInDatabase({
+                year: activeBudgetYear,
+                monthName: monthData.month,
+                category: activeBudgetCategory,
+                costCenter: itemLabel,
+                field,
+                value: parsed,
+                companionTotal: previousTotal,
+                companionSpent: previousSpent
+            });
+
+            if (!result.ok) {
                 item.total = previousTotal;
                 item.spent = previousSpent;
                 refreshBudgetItemCardDisplay(monthIndex, item);
                 updateBudgetMonthSummary(monthIndex);
                 updateBudgetAnnualSummary();
-                alert('Erro ao guardar o budget. A alteração não foi gravada.');
+                alert(`Erro ao guardar o budget.\n${result.errorMessage || 'Causa desconhecida.'}`);
                 return;
             }
-            await loadBudgetData();
-            renderBudgetMonthContent();
+
+            // Confirmar no estado local com o valor verificado; preservar o outro campo.
+            if (field === 'total') {
+                item.total = Number(result.row.total);
+                item.spent = previousSpent;
+            } else {
+                item.spent = Number(result.row.spent);
+                item.total = previousTotal;
+            }
+            // Garantir que o outro campo na BD não mudou.
+            const otherField = field === 'total' ? 'spent' : 'total';
+            const otherExpected = field === 'total' ? previousSpent : previousTotal;
+            const otherActual = Number(result.row[otherField]);
+            if (Number.isFinite(otherActual) && Math.abs(otherActual - otherExpected) > 0.02) {
+                // Reverter o campo editado se o companheiro mudou inesperadamente.
+                await updateSingleBudgetFieldInDatabase({
+                    year: activeBudgetYear,
+                    monthName: monthData.month,
+                    category: activeBudgetCategory,
+                    costCenter: itemLabel,
+                    field,
+                    value: previousFieldValue,
+                    companionTotal: previousTotal,
+                    companionSpent: previousSpent
+                });
+                item.total = previousTotal;
+                item.spent = previousSpent;
+                refreshBudgetItemCardDisplay(monthIndex, item);
+                updateBudgetMonthSummary(monthIndex);
+                updateBudgetAnnualSummary();
+                alert(`Gravação cancelada: o campo ${otherField} também mudou na BD (${otherExpected} → ${otherActual}).`);
+                return;
+            }
+
+            refreshBudgetItemCardDisplay(monthIndex, item);
+            updateBudgetMonthSummary(monthIndex);
+            updateBudgetAnnualSummary();
             renderAlerts();
-            alert(field === 'total' ? 'Budget (total) atualizado com sucesso.' : 'Gasto mensal (spent) atualizado com sucesso.');
+            alert(
+                field === 'total'
+                    ? `Budget (total) gravado e confirmado: ${Number(result.verifiedValue).toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
+                    : `Gasto mensal (spent) gravado e confirmado: ${Number(result.verifiedValue).toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
+            );
         }
 
         function renderBudgetCategoryTabs() {
@@ -6516,12 +6678,57 @@
             renderAlerts();
         }
 
+        let selectedOrderInventoryIndex = -1;
+
+        function getCurrentUserRole() {
+            return currentUser?.role || currentProfile || 'analista';
+        }
+
+        function isAnalystCreatingNewOrder() {
+            const index = document.getElementById('req_index')?.value;
+            return getCurrentUserRole() === 'analista' && (index === '' || index == null);
+        }
+
+        function setOrderBrandCatalogLocked(locked) {
+            ['req_brand', 'req_catalog'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.readOnly = Boolean(locked);
+                el.classList.toggle('bg-slate-100', Boolean(locked));
+                el.classList.toggle('text-slate-700', Boolean(locked));
+                el.classList.toggle('cursor-default', Boolean(locked));
+                el.classList.toggle('bg-slate-50', !locked);
+                el.classList.toggle('text-slate-800', !locked);
+                el.tabIndex = locked ? -1 : 0;
+            });
+        }
+
+        function clearAnalystOrderProductSelection() {
+            selectedOrderInventoryIndex = -1;
+            const brandEl = document.getElementById('req_brand');
+            const catalogEl = document.getElementById('req_catalog');
+            if (brandEl) brandEl.value = '';
+            if (catalogEl) catalogEl.value = '';
+        }
+
+        function applyAnalystNewOrderFieldLocks() {
+            const lock = isAnalystCreatingNewOrder();
+            setOrderBrandCatalogLocked(lock);
+            const hint = document.getElementById('req_name_search_hint');
+            if (hint) {
+                hint.textContent = lock
+                    ? 'Obrigatório: pesquise e selecione o produto. Marca e referência são preenchidas automaticamente.'
+                    : 'Ligado à Base de Dados — selecione para preencher marca e referência';
+            }
+        }
+
         function openModalPedido() {
             document.getElementById('modalPedidoTitle').innerText = "Novo Pedido de Compra";
             document.getElementById('req_index').value = "";
             document.getElementById('req_name').value = '';
             document.getElementById('req_brand').value = '';
             document.getElementById('req_catalog').value = '';
+            selectedOrderInventoryIndex = -1;
             setSelectedOrderLabs([]);
             document.getElementById('req_purpose').value = '';
             document.getElementById('req_category').value = 'Padrões';
@@ -6529,6 +6736,7 @@
             document.getElementById('req_user').value = getCurrentUserName();
             document.getElementById('req_urg').value = "false";
             updateOrderModalCartField(false);
+            applyAnalystNewOrderFieldLocks();
             hideOrderProductSuggestions();
             openModal('modalPedido');
         }
@@ -6559,6 +6767,8 @@
             const cartInput = document.getElementById('req_cart_number');
             if (cartInput) cartInput.value = item.cartNumber || '';
             updateOrderModalCartField(true);
+            selectedOrderInventoryIndex = -1;
+            applyAnalystNewOrderFieldLocks();
             hideOrderProductSuggestions();
             openModal('modalPedido');
         }
@@ -6571,6 +6781,14 @@
             if (!input || !list) return;
 
             const query = input.value.trim().toLowerCase();
+
+            if (isAnalystCreatingNewOrder()) {
+                const selected = selectedOrderInventoryIndex >= 0 ? inventory[selectedOrderInventoryIndex] : null;
+                const selectedName = String(selected?.name || '').trim();
+                if (!selected || selectedName !== input.value.trim()) {
+                    clearAnalystOrderProductSelection();
+                }
+            }
 
             if (!query || inventory.length === 0) {
                 hideOrderProductSuggestions();
@@ -6622,6 +6840,7 @@
             document.getElementById('req_name').value = item.name || '';
             document.getElementById('req_brand').value = item.brand || '';
             document.getElementById('req_catalog').value = item.reference || '';
+            selectedOrderInventoryIndex = inventoryIndex;
             hideOrderProductSuggestions();
         }
 
@@ -7527,14 +7746,28 @@
 
         async function fazerPedido() {
             const name = document.getElementById('req_name').value.trim();
-            const brand = document.getElementById('req_brand').value.trim();
-            const catalog = document.getElementById('req_catalog').value.trim();
+            let brand = document.getElementById('req_brand').value.trim();
+            let catalog = document.getElementById('req_catalog').value.trim();
             const labs = getSelectedOrderLabs();
             const purpose = document.getElementById('req_purpose').value.trim();
             const category = document.getElementById('req_category').value.trim();
             const qty = document.getElementById('req_qty').value.trim();
             const isUrgent = document.getElementById('req_urg').value === "true";
             const index = document.getElementById('req_index').value;
+
+            if (index === "" && isAnalystCreatingNewOrder()) {
+                const selected = selectedOrderInventoryIndex >= 0 ? inventory[selectedOrderInventoryIndex] : null;
+                if (!selected || String(selected.name || '').trim() !== name) {
+                    return alert("Tem de pesquisar e selecionar o produto no campo de pesquisa antes de continuar.");
+                }
+                // Impedir contorno: marca e referência vêm apenas do produto selecionado.
+                brand = String(selected.brand || '').trim();
+                catalog = String(selected.reference || '').trim();
+                const brandEl = document.getElementById('req_brand');
+                const catalogEl = document.getElementById('req_catalog');
+                if (brandEl) brandEl.value = brand;
+                if (catalogEl) catalogEl.value = catalog;
+            }
 
             if (!name || !qty || !brand || !catalog || labs.length === 0) return alert("Preencha os campos obrigatórios.");
 
@@ -10784,74 +11017,3 @@
         const currentVersion = (window.QCSHOP_APP_INFO || {}).version;
         if (remoteVersion && remoteVersion !== currentVersion) {
             pendingAppVersion = remoteVersion;
-            updatePwaToastVersionLabel(remoteVersion);
-        }
-
-        showPwaUpdateToast();
-    }
-
-    function trackWaitingServiceWorker(registration) {
-        if (registration.waiting && navigator.serviceWorker.controller) {
-            notifyPwaUpdateAvailable(registration.waiting);
-        }
-
-        registration.addEventListener('updatefound', function () {
-            const newWorker = registration.installing;
-            if (!newWorker) return;
-
-            newWorker.addEventListener('statechange', function () {
-                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                    notifyPwaUpdateAvailable(newWorker);
-                }
-            });
-        });
-    }
-
-    if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.addEventListener('message', function (event) {
-            if (event.data?.type !== 'APP_INFO' || !event.data.version) return;
-            const currentVersion = (window.QCSHOP_APP_INFO || {}).version;
-            if (event.data.version !== currentVersion) {
-                pendingAppVersion = event.data.version;
-                updatePwaToastVersionLabel(event.data.version);
-            }
-        });
-
-        navigator.serviceWorker.addEventListener('controllerchange', function () {
-            if (!pwaUpdateRequested) return;
-            window.location.reload();
-        });
-
-        window.addEventListener('load', function () {
-            if (typeof renderAppVersionFooter === 'function') {
-                renderAppVersionFooter();
-            }
-
-            navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' })
-                .then(function (registration) {
-                    pwaServiceWorkerRegistration = registration;
-                    trackWaitingServiceWorker(registration);
-                    registration.update();
-                })
-                .catch(function (err) {
-                    console.warn('Service Worker não registado:', err);
-                });
-        });
-
-        document.addEventListener('visibilitychange', function () {
-            if (document.visibilityState === 'visible') {
-                pwaServiceWorkerRegistration?.update();
-            }
-        });
-
-        window.addEventListener('focus', function () {
-            pwaServiceWorkerRegistration?.update();
-        });
-
-        setInterval(function () {
-            pwaServiceWorkerRegistration?.update();
-        }, 60 * 60 * 1000);
-    }
-</script>
-</body>
-</html>
