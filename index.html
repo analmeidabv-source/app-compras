@@ -8668,6 +8668,7 @@
             if (!tokens.length) return true;
 
             const fields = [
+                String(item?.name || ''),
                 String(item?.cartNumber || ''),
                 formatRequesterName(item?.requester),
                 String(item?.requester || ''),
@@ -8675,6 +8676,18 @@
             ].map(value => value.toLowerCase());
 
             return tokens.every(token => fields.some(field => field.includes(token)));
+        }
+
+        function hasActivePurchaseKeywordSearch(controls) {
+            return getPurchaseKeywordTokens(controls?.keyword?.value).length > 0;
+        }
+
+        function getActivePurchaseTabStatuses(controls) {
+            const baseStatuses = purchaseStatusMap[currentPurchaseTab] || purchaseStatusMap.overview;
+            if (currentPurchaseTab === 'overview' && hasActivePurchaseKeywordSearch(controls)) {
+                return [...baseStatuses, 'Pedido Cancelado'];
+            }
+            return baseStatuses;
         }
 
         /** Same filtered list as the table currently shown (tab + search + urgency + quote + cost center + sidebar filters). */
@@ -8685,7 +8698,7 @@
             const labFilter = selectedPurchaseFilters.lab;
 
             if (requireTabStatus) {
-                const activeStatuses = purchaseStatusMap[currentPurchaseTab] || purchaseStatusMap.overview;
+                const activeStatuses = getActivePurchaseTabStatuses(controls);
                 if (!activeStatuses.includes(item.status)) return false;
             }
 
