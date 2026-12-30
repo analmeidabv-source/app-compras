@@ -10847,6 +10847,7 @@
         async function initializeAppContent() {
             applyAdminOnlyVisibility();
             renderOrderLabOptions();
+            switchTab('tab-inventario');
             inventory = await loadInventoryFromSupabase();
             renderInventory();
             budgetData = await loadBudgetData();
@@ -10861,8 +10862,7 @@
             await loadSystemAlertStatus();
             await migrateSystemAlertDismissalsToSupabase();
             renderAlerts();
-            updateHeaderActionButtons('tab-inventario');
-            setActiveSidebarButton('tab-inventario');
+            switchTab('tab-inventario');
             renderAppVersionFooter();
             startSupabaseRealtime();
         }
