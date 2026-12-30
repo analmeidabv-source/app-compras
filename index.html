@@ -3142,6 +3142,7 @@
             request.reviewedAt = new Date().toISOString().split('T')[0];
             request.reviewedBy = getProfileLabel();
             await saveProductApprovals();
+            await createProductApprovedAnalystAlert(request);
 
             inventory = await loadInventoryFromSupabase();
             renderInventory();
@@ -3183,6 +3184,89 @@
             }
 
             renderAlerts();
+        }
+
+        function getProductApprovedAlertKey(approvalId) {
+            return `product-approved:${String(approvalId || '')}`;
+        }
+
+        function getAlertVisibilityRoles(alert) {
+            let roles = alert?.visibilityRoles;
+            if (typeof roles === 'string') {
+                try { roles = JSON.parse(roles); } catch (_) { roles = [roles]; }
+            }
+            if (Array.isArray(roles)) return roles.map(String);
+            if (roles) return [String(roles)];
+            return [];
+        }
+
+        function isProductApprovedAnalystAlert(alert) {
+            return getAlertVisibilityRoles(alert).some(role => role.startsWith('product-approved:'));
+        }
+
+        function hasProductApprovedAlert(approvalId) {
+            const key = getProductApprovedAlertKey(approvalId);
+            return alerts.some(alert => getAlertVisibilityRoles(alert).includes(key));
+        }
+
+        function buildProductApprovedAlertMessage(request) {
+            const productName = String(request?.name || '').trim() || 'solicitado';
+            let message = `Produto aprovado! O produto ${productName} foi aprovado e já está disponível na base de dados da QCShop. Já pode pesquisá-lo e utilizá-lo nos seus pedidos.`;
+            const details = [];
+            const brand = String(request?.brand || '').trim();
+            const reference = String(request?.reference || '').trim();
+            if (brand) details.push(`Marca: ${brand}`);
+            if (reference) details.push(`Referência: ${reference}`);
+            if (details.length) message += ` ${details.join(' · ')}.`;
+            return message;
+        }
+
+        async function requesterIsAnalyst(requestedBy) {
+            const username = normalizeUsername(requestedBy);
+            if (!username) return false;
+            const user = await findUser(username);
+            if (!user) return true;
+            return user.role === 'analista';
+        }
+
+        async function createProductApprovedAnalystAlert(request) {
+            if (!request || request.status !== 'approved') return;
+
+            const requestedBy = normalizeUsername(request.requestedBy);
+            if (!requestedBy) return;
+            if (!(await requesterIsAnalyst(requestedBy))) return;
+            if (hasProductApprovedAlert(request.id)) return;
+
+            alerts.push({
+                id: getNextAlertId(),
+                type: 'violet',
+                title: 'Produto aprovado',
+                message: buildProductApprovedAlertMessage(request),
+                scheduledDate: getTodayDateString(),
+                status: 'active',
+                visibilityType: 'user',
+                visibilityUnits: [requestedBy],
+                visibilityRoles: [getProductApprovedAlertKey(request.id)],
+                createdBy: getAuthenticatedUsername() || requestedBy,
+                createdAt: getNowDateTimeString(),
+                updatedBy: null,
+                updatedAt: null,
+                alertKind: 'lembrete'
+            });
+
+            await saveAlerts();
+        }
+
+        function shouldShowReviewedProductApprovalCard(request) {
+            if (!request) return false;
+            if (request.status === 'rejected') return true;
+            if (request.status !== 'approved') return false;
+            if (canApproveProducts()) return true;
+
+            const currentUsername = normalizeUsername(currentUser?.username);
+            const requestedBy = normalizeUsername(request.requestedBy);
+            if (!currentUsername || requestedBy !== currentUsername) return true;
+            return !hasProductApprovedAlert(request.id);
         }
 
         function normalizeInventoryHeader(value) {
@@ -9589,6 +9673,15 @@
                 return Boolean(currentUser?.username) && alert.createdBy === currentUser.username;
             }
 
+            if (visibilityType === 'user') {
+                let units = alert.visibilityUnits;
+                if (typeof units === 'string') {
+                    try { units = JSON.parse(units); } catch (_) { units = [units]; }
+                }
+                const targetUsername = normalizeUsername(Array.isArray(units) ? units[0] : '');
+                return Boolean(targetUsername) && targetUsername === normalizeUsername(currentUser?.username);
+            }
+
             const visibilityUnits = Array.isArray(alert.visibilityUnits)
                 ? alert.visibilityUnits.filter(Boolean)
                 : [];
@@ -9661,6 +9754,7 @@
 
             const visibilityType = alert.visibilityType || 'all';
             if (visibilityType === 'me') return 'Só para mim';
+            if (visibilityType === 'user') return 'Utilizador específico';
             if (visibilityType === 'all') return 'Todos os utilizadores';
 
             const units = Array.isArray(alert.visibilityUnits)
@@ -9794,7 +9888,7 @@
             const activeAlerts = alerts.filter(alert => alert.status === 'active' && canUserSeeAlert(alert) && !hasAlertUserStatus(alert.id, 'read') && !hasAlertUserStatus(alert.id, 'dismissed'));
             const scheduledAlerts = alerts.filter(alert => alert.status === 'scheduled' && alert.scheduledDate > today && canUserSeeAlert(alert) && !hasAlertUserStatus(alert.id, 'read') && !hasAlertUserStatus(alert.id, 'dismissed'));
             const doneAlerts = alerts.filter(alert => alert.status === 'done' && canUserSeeAlert(alert) && !hasAlertUserStatus(alert.id, 'read') && !hasAlertUserStatus(alert.id, 'dismissed'));
-            const reviewedProductApprovals = productApprovals.filter(item => item.status === 'approved' || item.status === 'rejected');
+            const reviewedProductApprovals = productApprovals.filter(shouldShowReviewedProductApprovalCard);
             const budgetAlerts = showManagerAlerts ? filterActiveSystemAlerts(getBudgetAlerts(), getBudgetAlertKey) : [];
             const stalePendingOrders = showManagerAlerts ? filterActiveSystemAlerts(getStalePendingOrderAlerts(), getPendingOrderAlertKey) : [];
             const staleQuoteOrders = showManagerAlerts ? filterActiveSystemAlerts(getStaleQuoteAlerts(), getStaleQuoteAlertKey) : [];
@@ -10208,6 +10302,7 @@
                 Boolean(username)
                 && alert.createdBy === username
                 && !isSystemGeneratedAlert(alert)
+                && !isProductApprovedAnalystAlert(alert)
             );
             const createdActive = createdByMeAlerts.filter(alert => alert.status === 'active');
             const createdScheduled = createdByMeAlerts.filter(alert => alert.status === 'scheduled' && alert.scheduledDate > today);
