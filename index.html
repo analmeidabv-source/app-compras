@@ -340,8 +340,8 @@
                 </div>
 
                 <div class="bg-white rounded-xl border border-slate-200 p-3 space-y-2 flex-shrink-0">
-                    <div class="flex flex-col sm:flex-row gap-2 sm:items-end">
-                        <input type="text" id="purchaseSearchOverview" onkeyup="applyPurchaseFilters()" placeholder="Produto, referência ou finalidade..." class="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-amber-300">
+                    <div class="flex flex-col sm:flex-row gap-2 sm:items-center">
+                        <input type="text" id="purchaseKeywordSearchOverview" onkeyup="applyPurchaseFilters()" placeholder="Pesquisar pedidos" class="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-amber-300">
                         <select id="purchaseUrgencyFilterOverview" onchange="applyPurchaseFilters(true)" class="w-full sm:w-36 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-300">
                             <option value="todos">Todos</option>
                             <option value="urgentes">Urgentes</option>
@@ -353,19 +353,14 @@
                             <option value="sem_cotacao">Sem cotação</option>
                         </select>
                         <div data-purchase-cost-center-wrap class="hidden w-full sm:w-44">
-                            <label for="purchaseCostCenterFilterOverview" class="mb-1 block text-[10px] font-semibold text-slate-500">Centro de Custo</label>
                             <select id="purchaseCostCenterFilterOverview" data-purchase-cost-center-filter onchange="applyPurchaseFilters(true, true)" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-300" aria-label="Centro de Custo" disabled>
-                                <option value="todos">Todos</option>
+                                <option value="todos">Centro de Custo</option>
                             </select>
                         </div>
                         <button onclick="clearPurchaseFilters()" class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 whitespace-nowrap">Limpar</button>
                         <button type="button" onclick="exportFilteredPurchaseOrdersToExcel()" class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 whitespace-nowrap inline-flex items-center gap-1.5">
                             <i class="fa-solid fa-file-excel text-[11px]"></i> Exportar para Excel
                         </button>
-                    </div>
-                    <div>
-                        <label for="purchaseKeywordSearchOverview" class="mb-1 block text-[10px] font-semibold text-slate-500">Pesquisar pedidos</label>
-                        <input type="text" id="purchaseKeywordSearchOverview" onkeyup="applyPurchaseFilters()" placeholder="Carrinho, pessoa ou marca" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-amber-300">
                     </div>
 
                     <details class="rounded-xl border border-slate-200 bg-slate-50">
@@ -435,7 +430,7 @@
 
                 <div class="bg-white rounded-xl border border-slate-200 p-3 space-y-2 flex-shrink-0">
                     <div class="flex flex-col sm:flex-row gap-2 sm:items-center">
-                        <input type="text" id="purchaseSearchSubmitted" onkeyup="applyPurchaseFilters()" placeholder="Pesquisar pedidos..." class="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-amber-300">
+                        <input type="text" id="purchaseKeywordSearchSubmitted" onkeyup="applyPurchaseFilters()" placeholder="Pesquisar pedidos" class="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-amber-300">
                         <select id="purchaseUrgencyFilterSubmitted" onchange="applyPurchaseFilters(true)" class="w-full sm:w-40 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-300">
                             <option value="todos">Todos</option>
                             <option value="urgentes">Urgentes</option>
@@ -447,19 +442,14 @@
                             <option value="sem_cotacao">Sem cotação</option>
                         </select>
                         <div data-purchase-cost-center-wrap class="hidden w-full sm:w-44">
-                            <label for="purchaseCostCenterFilterSubmitted" class="mb-1 block text-[10px] font-semibold text-slate-500">Centro de Custo</label>
                             <select id="purchaseCostCenterFilterSubmitted" data-purchase-cost-center-filter onchange="applyPurchaseFilters(true, true)" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-300" aria-label="Centro de Custo" disabled>
-                                <option value="todos">Todos</option>
+                                <option value="todos">Centro de Custo</option>
                             </select>
                         </div>
                         <button onclick="clearPurchaseFilters()" class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 whitespace-nowrap">Limpar</button>
                         <button type="button" onclick="exportFilteredPurchaseOrdersToExcel()" class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 whitespace-nowrap inline-flex items-center gap-1.5">
                             <i class="fa-solid fa-file-excel text-[11px]"></i> Exportar para Excel
                         </button>
-                    </div>
-                    <div>
-                        <label for="purchaseKeywordSearchSubmitted" class="mb-1 block text-[10px] font-semibold text-slate-500">Pesquisar pedidos</label>
-                        <input type="text" id="purchaseKeywordSearchSubmitted" onkeyup="applyPurchaseFilters()" placeholder="Carrinho, pessoa ou marca" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-amber-300">
                     </div>
 
                     <details class="rounded-xl border border-slate-200 bg-slate-50">
@@ -526,7 +516,7 @@
 
                 <div class="bg-white rounded-xl border border-slate-200 p-3 space-y-2 flex-shrink-0">
                     <div class="flex flex-col sm:flex-row gap-2 sm:items-center">
-                        <input type="text" id="purchaseSearchToReceive" onkeyup="applyPurchaseFilters()" placeholder="Pesquisar pedidos..." class="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-amber-300">
+                        <input type="text" id="purchaseKeywordSearchToReceive" onkeyup="applyPurchaseFilters()" placeholder="Pesquisar pedidos" class="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-amber-300">
                         <select id="purchaseUrgencyFilterToReceive" onchange="applyPurchaseFilters(true)" class="w-full sm:w-40 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-300">
                             <option value="todos">Todos</option>
                             <option value="urgentes">Urgentes</option>
@@ -538,19 +528,14 @@
                             <option value="sem_cotacao">Sem cotação</option>
                         </select>
                         <div data-purchase-cost-center-wrap class="hidden w-full sm:w-44">
-                            <label for="purchaseCostCenterFilterToReceive" class="mb-1 block text-[10px] font-semibold text-slate-500">Centro de Custo</label>
                             <select id="purchaseCostCenterFilterToReceive" data-purchase-cost-center-filter onchange="applyPurchaseFilters(true, true)" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-300" aria-label="Centro de Custo" disabled>
-                                <option value="todos">Todos</option>
+                                <option value="todos">Centro de Custo</option>
                             </select>
                         </div>
                         <button onclick="clearPurchaseFilters()" class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 whitespace-nowrap">Limpar</button>
                         <button type="button" onclick="exportFilteredPurchaseOrdersToExcel()" class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 whitespace-nowrap inline-flex items-center gap-1.5">
                             <i class="fa-solid fa-file-excel text-[11px]"></i> Exportar para Excel
                         </button>
-                    </div>
-                    <div>
-                        <label for="purchaseKeywordSearchToReceive" class="mb-1 block text-[10px] font-semibold text-slate-500">Pesquisar pedidos</label>
-                        <input type="text" id="purchaseKeywordSearchToReceive" onkeyup="applyPurchaseFilters()" placeholder="Carrinho, pessoa ou marca" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-amber-300">
                     </div>
 
                     <details class="rounded-xl border border-slate-200 bg-slate-50">
@@ -619,7 +604,7 @@
 
                 <div class="bg-white rounded-xl border border-slate-200 p-3 space-y-2 flex-shrink-0">
                     <div class="flex flex-col sm:flex-row gap-2 sm:items-center">
-                        <input type="text" id="purchaseSearchReceived" onkeyup="applyPurchaseFilters()" placeholder="Pesquisar pedidos..." class="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-amber-300">
+                        <input type="text" id="purchaseKeywordSearchReceived" onkeyup="applyPurchaseFilters()" placeholder="Pesquisar pedidos" class="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-amber-300">
                         <select id="purchaseUrgencyFilterReceived" onchange="applyPurchaseFilters(true)" class="w-full sm:w-40 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-300">
                             <option value="todos">Todos</option>
                             <option value="urgentes">Urgentes</option>
@@ -631,19 +616,14 @@
                             <option value="sem_cotacao">Sem cotação</option>
                         </select>
                         <div data-purchase-cost-center-wrap class="hidden w-full sm:w-44">
-                            <label for="purchaseCostCenterFilterReceived" class="mb-1 block text-[10px] font-semibold text-slate-500">Centro de Custo</label>
                             <select id="purchaseCostCenterFilterReceived" data-purchase-cost-center-filter onchange="applyPurchaseFilters(true, true)" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-300" aria-label="Centro de Custo" disabled>
-                                <option value="todos">Todos</option>
+                                <option value="todos">Centro de Custo</option>
                             </select>
                         </div>
                         <button onclick="clearPurchaseFilters()" class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 whitespace-nowrap">Limpar</button>
                         <button type="button" onclick="exportFilteredPurchaseOrdersToExcel()" class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 whitespace-nowrap inline-flex items-center gap-1.5">
                             <i class="fa-solid fa-file-excel text-[11px]"></i> Exportar para Excel
                         </button>
-                    </div>
-                    <div>
-                        <label for="purchaseKeywordSearchReceived" class="mb-1 block text-[10px] font-semibold text-slate-500">Pesquisar pedidos</label>
-                        <input type="text" id="purchaseKeywordSearchReceived" onkeyup="applyPurchaseFilters()" placeholder="Carrinho, pessoa ou marca" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-amber-300">
                     </div>
 
                     <details class="rounded-xl border border-slate-200 bg-slate-50">
@@ -713,7 +693,7 @@
 
                 <div class="bg-white rounded-xl border border-slate-200 p-3 space-y-2 flex-shrink-0">
                     <div class="flex flex-col sm:flex-row gap-2 sm:items-center">
-                        <input type="text" id="purchaseSearchCancelled" onkeyup="applyPurchaseFilters()" placeholder="Pesquisar pedidos..." class="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-amber-300">
+                        <input type="text" id="purchaseKeywordSearchCancelled" onkeyup="applyPurchaseFilters()" placeholder="Pesquisar pedidos" class="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-amber-300">
                         <select id="purchaseUrgencyFilterCancelled" onchange="applyPurchaseFilters(true)" class="w-full sm:w-40 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-300">
                             <option value="todos">Todos</option>
                             <option value="urgentes">Urgentes</option>
@@ -725,19 +705,14 @@
                             <option value="sem_cotacao">Sem cotação</option>
                         </select>
                         <div data-purchase-cost-center-wrap class="hidden w-full sm:w-44">
-                            <label for="purchaseCostCenterFilterCancelled" class="mb-1 block text-[10px] font-semibold text-slate-500">Centro de Custo</label>
                             <select id="purchaseCostCenterFilterCancelled" data-purchase-cost-center-filter onchange="applyPurchaseFilters(true, true)" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-300" aria-label="Centro de Custo" disabled>
-                                <option value="todos">Todos</option>
+                                <option value="todos">Centro de Custo</option>
                             </select>
                         </div>
                         <button onclick="clearPurchaseFilters()" class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 whitespace-nowrap">Limpar</button>
                         <button type="button" onclick="exportFilteredPurchaseOrdersToExcel()" class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 whitespace-nowrap inline-flex items-center gap-1.5">
                             <i class="fa-solid fa-file-excel text-[11px]"></i> Exportar para Excel
                         </button>
-                    </div>
-                    <div>
-                        <label for="purchaseKeywordSearchCancelled" class="mb-1 block text-[10px] font-semibold text-slate-500">Pesquisar pedidos</label>
-                        <input type="text" id="purchaseKeywordSearchCancelled" onkeyup="applyPurchaseFilters()" placeholder="Carrinho, pessoa ou marca" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-amber-300">
                     </div>
 
                     <details class="rounded-xl border border-slate-200 bg-slate-50">
@@ -8345,7 +8320,7 @@
             if (purchaseCostCenterFiltersPopulated) return;
             document.querySelectorAll('[data-purchase-cost-center-filter]').forEach(el => {
                 const current = String(el.value || 'todos');
-                el.innerHTML = `<option value="todos">Todos</option>` + purchaseCostCenterFilterOptions
+                el.innerHTML = `<option value="todos">Centro de Custo</option>` + purchaseCostCenterFilterOptions
                     .map(center => `<option value="${escapeAttr(center)}">${escapeHtml(center)}</option>`)
                     .join('');
                 el.value = purchaseCostCenterFilterOptions.includes(current) ? current : 'todos';
@@ -8427,35 +8402,30 @@
         function getActivePurchaseFilters() {
             const map = {
                 overview: {
-                    search: document.getElementById('purchaseSearchOverview'),
                     keyword: document.getElementById('purchaseKeywordSearchOverview'),
                     urgency: document.getElementById('purchaseUrgencyFilterOverview'),
                     quote: document.getElementById('purchaseQuoteFilterOverview'),
                     costCenter: document.getElementById('purchaseCostCenterFilterOverview')
                 },
                 submitted: {
-                    search: document.getElementById('purchaseSearchSubmitted'),
                     keyword: document.getElementById('purchaseKeywordSearchSubmitted'),
                     urgency: document.getElementById('purchaseUrgencyFilterSubmitted'),
                     quote: document.getElementById('purchaseQuoteFilterSubmitted'),
                     costCenter: document.getElementById('purchaseCostCenterFilterSubmitted')
                 },
                 'to-receive': {
-                    search: document.getElementById('purchaseSearchToReceive'),
                     keyword: document.getElementById('purchaseKeywordSearchToReceive'),
                     urgency: document.getElementById('purchaseUrgencyFilterToReceive'),
                     quote: document.getElementById('purchaseQuoteFilterToReceive'),
                     costCenter: document.getElementById('purchaseCostCenterFilterToReceive')
                 },
                 received: {
-                    search: document.getElementById('purchaseSearchReceived'),
                     keyword: document.getElementById('purchaseKeywordSearchReceived'),
                     urgency: document.getElementById('purchaseUrgencyFilterReceived'),
                     quote: document.getElementById('purchaseQuoteFilterReceived'),
                     costCenter: document.getElementById('purchaseCostCenterFilterReceived')
                 },
                 cancelled: {
-                    search: document.getElementById('purchaseSearchCancelled'),
                     keyword: document.getElementById('purchaseKeywordSearchCancelled'),
                     urgency: document.getElementById('purchaseUrgencyFilterCancelled'),
                     quote: document.getElementById('purchaseQuoteFilterCancelled'),
@@ -8607,7 +8577,6 @@
             purchaseFilterOptionsQuery = '';
 
             const controls = getActivePurchaseFilters();
-            if (controls.search) controls.search.value = '';
             if (controls.keyword) controls.keyword.value = '';
             if (controls.urgency) controls.urgency.value = 'todos';
             if (controls.quote) controls.quote.value = 'todos';
@@ -8766,7 +8735,6 @@
 
         /** Same filtered list as the table currently shown (tab + search + urgency + quote + cost center + sidebar filters). */
         function matchesPurchaseControlFilters(item, controls, { requireTabStatus = true } = {}) {
-            const searchText = (controls.search?.value || '').trim().toLowerCase();
             const keywordText = controls.keyword?.value || '';
             const urgencyFilter = controls.urgency?.value || 'todos';
             const quoteFilter = controls.quote?.value || 'todos';
@@ -8800,26 +8768,6 @@
             if (labFilter.length > 0) {
                 const itemLabs = getOrderLabs(item);
                 if (!itemLabs.some(lab => labFilter.includes(lab))) return false;
-            }
-
-            if (searchText) {
-                const quoteSuppliers = getOrderQuotes(item).map(q => q.supplier).join(' ');
-                const haystack = [
-                    item.name,
-                    item.purpose,
-                    item.requester,
-                    item.brand,
-                    item.catalog,
-                    item.cartNumber,
-                    item.purchasedBy,
-                    item.receivedBy,
-                    formatOrderLabs(item),
-                    item.category,
-                    item.purchaseCategory,
-                    quoteSuppliers,
-                    item.quoteRequested ? 'cotação cotacao' : ''
-                ].join(' ').toLowerCase();
-                if (!haystack.includes(searchText)) return false;
             }
 
             return true;
